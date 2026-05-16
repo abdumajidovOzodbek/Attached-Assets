@@ -263,6 +263,7 @@
 <div class="btn-row">
   <button id="btn-new">New Game</button>
   <button id="btn-undo">Undo</button>
+  <button id="btn-flip">Flip Board</button>
 </div>
 
 <div id="promo-modal">
@@ -299,6 +300,7 @@ let engineThinking = false;
 let stockfish = null;
 let pendingPromoMove = null;
 let dragSourceSquare = null;
+let boardFlipped = false;
 
 // ─── Board DOM ────────────────────────────────────────────────────────────
 function buildBoard() {
@@ -309,22 +311,28 @@ function buildBoard() {
   const fileLabels = document.getElementById('file-labels');
   fileLabels.innerHTML = '';
 
-  for (let rank = 8; rank >= 1; rank--) {
+  // Rank labels (top→bottom): flipped = 1..8, normal = 8..1
+  for (let row = 0; row < 8; row++) {
+    const rankNum = boardFlipped ? row + 1 : 8 - row;
     const lbl = document.createElement('div');
     lbl.className = 'rank-label';
-    lbl.textContent = rank;
+    lbl.textContent = rankNum;
     rankLabels.appendChild(lbl);
   }
+
+  // File labels (left→right): flipped = h..a, normal = a..h
+  const files = boardFlipped ? 'hgfedcba' : 'abcdefgh';
   for (let col = 0; col < 8; col++) {
     const lbl = document.createElement('div');
     lbl.className = 'file-label';
-    lbl.textContent = 'abcdefgh'[col];
+    lbl.textContent = files[col];
     fileLabels.appendChild(lbl);
   }
+
   for (let row = 0; row < 8; row++) {
     for (let col = 0; col < 8; col++) {
-      const file = 'abcdefgh'[col];
-      const rankNum = 8 - row;
+      const file = files[col];
+      const rankNum = boardFlipped ? row + 1 : 8 - row;
       const sqName = file + rankNum;
 
       const sq = document.createElement('div');
@@ -680,6 +688,11 @@ function undoMove() {
 
 document.getElementById('btn-new').addEventListener('click', newGame);
 document.getElementById('btn-undo').addEventListener('click', undoMove);
+document.getElementById('btn-flip').addEventListener('click', () => {
+  boardFlipped = !boardFlipped;
+  buildBoard();
+  renderBoard();
+});
 
 buildBoard();
 renderBoard();
