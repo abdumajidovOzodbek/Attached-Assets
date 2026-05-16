@@ -565,23 +565,51 @@ function playMoveSound(isCapture) {
 async function initStockfish() {
   const SF_JS   = 'https://cdn.jsdelivr.net/npm/stockfish@15/src/stockfish.js';
   const SF_WASM = 'https://cdn.jsdelivr.net/npm/stockfish@15/src/stockfish.wasm';
-  try {
-    const resp = await fetch(SF_JS);
-    if (!resp.ok) throw new Error('HTTP ' + resp.status);
-    const text = await resp.text();
 
-    // Prepend a locateFile hook so the Worker can find the .wasm on the CDN
-    const preamble = `var Module={locateFile:function(p){return p.endsWith('.wasm')?'${SF_WASM}':p;}};\n`;
-    const blob = new Blob([preamble + text], { type: 'application/javascript' });
+  // Use importScripts inside the blob Worker so the engine loads from the CDN
+  // origin — this lets WASM relative-path resolution work correctly, and lets
+  // the Module.locateFile override take effect before the engine initialises.
+  const workerSrc = `
+    self.Module = {
+      locateFile: function(path) {
+        return path.endsWith('.wasm') ? '${SF_WASM}' : path;
+      }
+    };
+    importScripts('${SF_JS}');
+  `;
+
+  try {
+    const blob = new Blob([workerSrc], { type: 'application/javascript' });
     stockfish = new Worker(URL.createObjectURL(blob));
     stockfish.onmessage = e => handleEngineMessage(e.data);
     stockfish.onerror = (err) => {
       console.error('Stockfish worker error:', err);
-      document.getElementById('engine-status').textContent = 'Engine error';
+      // Fall back to the proven SF10 build
+      initStockfishFallback();
     };
     stockfish.postMessage('uci');
   } catch (err) {
     console.error('Stockfish load error:', err);
+    initStockfishFallback();
+  }
+}
+
+async function initStockfishFallback() {
+  document.getElementById('engine-status').textContent = 'Loading Stockfish 10…';
+  const SF10 = 'https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js';
+  try {
+    const resp = await fetch(SF10);
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    const text = await resp.text();
+    const blob = new Blob([text], { type: 'application/javascript' });
+    stockfish = new Worker(URL.createObjectURL(blob));
+    stockfish.onmessage = e => handleEngineMessage(e.data);
+    stockfish.onerror = () => {
+      document.getElementById('engine-status').textContent = 'Engine error';
+    };
+    stockfish.postMessage('uci');
+  } catch (err) {
+    console.error('Fallback load error:', err);
     document.getElementById('engine-status').textContent = 'Engine failed to load';
   }
 }
