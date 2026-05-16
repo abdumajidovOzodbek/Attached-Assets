@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chess vs Stockfish</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #1a1a2e;
+    color: #e0e0e0;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+    padding: 24px 16px;
+  }
+
+  h1 {
+    color: #e2c97e;
+    font-size: 1.8rem;
+    letter-spacing: 2px;
+    margin-bottom: 8px;
+    text-transform: uppercase;
+  }
+
+  #engine-status {
+    font-size: 0.75rem;
+    color: #888;
+    margin-bottom: 16px;
+    height: 16px;
+  }
+
+  #engine-status.ready { color: #4caf50; }
+
+  .board-wrap {
+    display: flex;
+    align-items: flex-start;
+    gap: 0;
+  }
+
+  #rank-labels {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    margin-right: 4px;
+    margin-top: 0;
+  }
+
+  .rank-label {
+    width: 16px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    color: #aaa;
+    user-select: none;
+  }
+
+  #board-container {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  #board {
+    display: grid;
+    grid-template-columns: repeat(8, 56px);
+    grid-template-rows: repeat(8, 56px);
+    border: 2px solid #e2c97e;
+  }
+
+  .square {
+    width: 56px;
+    height: 56px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 38px;
+    cursor: pointer;
+    position: relative;
+    user-select: none;
+    transition: filter 0.1s;
+  }
+
+  .light { background: #F0D9B5; }
+  .dark  { background: #B58863; }
+
+  .square.selected {
+    filter: brightness(1.25);
+    outline: 3px solid #e2c97e;
+    outline-offset: -3px;
+  }
+
+  .square.last-move {
+    background: rgba(100, 200, 100, 0.55) !important;
+  }
+
+  .square.in-check {
+    background: rgba(220, 50, 50, 0.75) !important;
+  }
+
+  /* dot overlay for valid empty-square moves */
+  .square.valid-move::after {
+    content: '';
+    position: absolute;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: rgba(30, 30, 30, 0.35);
+    pointer-events: none;
+  }
+
+  /* ring overlay for captures */
+  .square.valid-capture::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 0;
+    border: 5px solid rgba(30, 30, 30, 0.4);
+    pointer-events: none;
+  }
+
+  .piece-white {
+    text-shadow:
+      0 0 2px #000,
+      1px 1px 2px #000,
+      -1px -1px 2px #000,
+      1px -1px 2px #000,
+      -1px 1px 2px #000;
+    color: #fff;
+  }
+
+  .piece-black {
+    color: #1a1a1a;
+  }
+
+  #file-labels {
+    display: flex;
+    margin-top: 4px;
+    margin-left: 0;
+  }
+
+  .file-label {
+    width: 56px;
+    text-align: center;
+    font-size: 12px;
+    color: #aaa;
+    user-select: none;
+  }
+
+  #status-bar {
+    margin-top: 20px;
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: #e2c97e;
+    height: 24px;
+    letter-spacing: 1px;
+  }
+
+  .btn-row {
+    display: flex;
+    gap: 12px;
+    margin-top: 16px;
+  }
+
+  button {
+    background: #16213e;
+    color: #e2c97e;
+    border: 1.5px solid #e2c97e;
+    padding: 8px 24px;
+    font-size: 0.95rem;
+    cursor: pointer;
+    border-radius: 4px;
+    letter-spacing: 1px;
+    transition: background 0.15s, color 0.15s;
+  }
+
+  button:hover {
+    background: #e2c97e;
+    color: #1a1a2e;
+  }
+
+  button:disabled {
+    opacity: 0.4;
+    cursor: default;
+    pointer-events: none;
+  }
+
+  /* Promotion Modal */
+  #promo-modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #promo-modal.open {
+    display: flex;
+  }
+
+  #promo-box {
+    background: #16213e;
+    border: 2px solid #e2c97e;
+    border-radius: 8px;
+    padding: 24px 32px;
+    text-align: center;
+  }
+
+  #promo-box h2 {
+    color: #e2c97e;
+    margin-bottom: 16px;
+    font-size: 1.2rem;
+    letter-spacing: 1px;
+  }
+
+  .promo-pieces {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+  }
+
+  .promo-piece {
+    font-size: 48px;
+    cursor: pointer;
+    padding: 8px;
+    border-radius: 6px;
+    border: 2px solid transparent;
+    transition: border-color 0.15s, background 0.15s;
+    text-shadow:
+      0 0 2px #000,
+      1px 1px 2px #000,
+      -1px -1px 2px #000;
+    color: #fff;
+  }
+
+  .promo-piece:hover {
+    border-color: #e2c97e;
+    background: rgba(226, 201, 126, 0.15);
+  }
+</style>
+</head>
+<body>
+
+<h1>Chess vs Stockfish</h1>
+<div id="engine-status">Loading Stockfish…</div>
+
+<div class="board-wrap">
+  <div id="rank-labels"></div>
+  <div id="board-container">
+    <div id="board"></div>
+    <div id="file-labels"></div>
+  </div>
+</div>
+
+<div id="status-bar">Your turn</div>
+
+<div class="btn-row">
+  <button id="btn-new">New Game</button>
+  <button id="btn-undo">Undo</button>
+</div>
+
+<!-- Promotion modal -->
+<div id="promo-modal">
+  <div id="promo-box">
+    <h2>Promote Pawn</h2>
+    <div class="promo-pieces">
+      <span class="promo-piece" data-piece="q">♕</span>
+      <span class="promo-piece" data-piece="r">♖</span>
+      <span class="promo-piece" data-piece="b">♗</span>
+      <span class="promo-piece" data-piece="n">♘</span>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── Piece maps ──────────────────────────────────────────────────────────────
+const WHITE_PIECES = { k:'♔', q:'♕', r:'♖', b:'♗', n:'♘', p:'♙' };
+const BLACK_PIECES = { k:'♚', q:'♛', r:'♜', b:'♝', n:'♞', p:'♟' };
+
+// ─── State ───────────────────────────────────────────────────────────────────
+let chess = new Chess();
+let selectedSquare = null;
+let validMoves = [];
+let lastMove = null;
+let engineReady = false;
+let engineThinking = false;
+let stockfish = null;
+let pendingPromoMove = null;   // { from, to } waiting for user's piece choice
+
+// ─── Build board DOM ─────────────────────────────────────────────────────────
+function buildBoard() {
+  const board = document.getElementById('board');
+  board.innerHTML = '';
+  const rankLabels = document.getElementById('rank-labels');
+  rankLabels.innerHTML = '';
+  const fileLabels = document.getElementById('file-labels');
+  fileLabels.innerHTML = '';
+
+  for (let rank = 8; rank >= 1; rank--) {
+    const lbl = document.createElement('div');
+    lbl.className = 'rank-label';
+    lbl.textContent = rank;
+    rankLabels.appendChild(lbl);
+  }
+
+  for (let colIdx = 0; colIdx < 8; colIdx++) {
+    const lbl = document.createElement('div');
+    lbl.className = 'file-label';
+    lbl.textContent = 'abcdefgh'[colIdx];
+    fileLabels.appendChild(lbl);
+  }
+
+  // Build 64 squares: row 0 = rank 8 (top), row 7 = rank 1 (bottom)
+  for (let row = 0; row < 8; row++) {
+    for (let col = 0; col < 8; col++) {
+      const sq = document.createElement('div');
+      const file = 'abcdefgh'[col];
+      const rankNum = 8 - row;
+      const sqName = file + rankNum;
+      sq.className = 'square ' + ((row + col) % 2 === 0 ? 'light' : 'dark');
+      sq.dataset.sq = sqName;
+      sq.addEventListener('click', () => onSquareClick(sqName));
+      board.appendChild(sq);
+    }
+  }
+}
+
+// ─── Render current position ─────────────────────────────────────────────────
+function renderBoard() {
+  const squares = document.querySelectorAll('.square');
+  squares.forEach(sq => {
+    const name = sq.dataset.sq;
+    const piece = chess.get(name);
+
+    // Reset classes (keep light/dark)
+    sq.className = 'square ' + sq.className.split(' ').filter(c => c === 'light' || c === 'dark').join(' ');
+
+    // Last move highlight
+    if (lastMove && (name === lastMove.from || name === lastMove.to)) {
+      sq.classList.add('last-move');
+    }
+
+    // Check highlight on king
+    if (chess.in_check()) {
+      const turn = chess.turn(); // 'w' or 'b'
+      if (piece && piece.type === 'k' && piece.color === turn) {
+        sq.classList.add('in-check');
+      }
+    }
+
+    // Selected highlight
+    if (name === selectedSquare) {
+      sq.classList.add('selected');
+    }
+
+    // Valid move overlays
+    const vm = validMoves.find(m => m.to === name);
+    if (vm) {
+      const targetPiece = chess.get(name);
+      sq.classList.add(targetPiece ? 'valid-capture' : 'valid-move');
+    }
+
+    // Piece glyph
+    if (piece) {
+      const glyph = piece.color === 'w' ? WHITE_PIECES[piece.type] : BLACK_PIECES[piece.type];
+      sq.textContent = glyph;
+      sq.classList.add(piece.color === 'w' ? 'piece-white' : 'piece-black');
+    } else {
+      sq.textContent = '';
+    }
+  });
+}
+
+// ─── Status bar ──────────────────────────────────────────────────────────────
+function updateStatus() {
+  const bar = document.getElementById('status-bar');
+  if (chess.in_checkmate()) {
+    bar.textContent = chess.turn() === 'w' ? 'Checkmate — Stockfish wins!' : 'Checkmate — You win!';
+  } else if (chess.in_stalemate()) {
+    bar.textContent = 'Stalemate — Draw';
+  } else if (chess.in_draw()) {
+    bar.textContent = 'Draw';
+  } else if (engineThinking) {
+    bar.textContent = 'Stockfish is thinking…';
+  } else if (chess.turn() === 'w') {
+    bar.textContent = chess.in_check() ? 'Check — Your turn' : 'Your turn';
+  } else {
+    bar.textContent = chess.in_check() ? 'Check — Stockfish is thinking…' : 'Stockfish is thinking…';
+  }
+}
+
+// ─── Square click handler ─────────────────────────────────────────────────────
+function onSquareClick(sqName) {
+  // Ignore clicks if game over or engine's turn
+  if (isGameOver() || engineThinking) return;
+  if (chess.turn() !== 'w') return;
+
+  const piece = chess.get(sqName);
+
+  // If clicking a valid destination
+  const vm = validMoves.find(m => m.to === sqName);
+  if (vm) {
+    // Check for promotion
+    if (vm.flags && (vm.flags.includes('p'))) {
+      // Need promotion choice
+      pendingPromoMove = { from: selectedSquare, to: sqName };
+      showPromoModal();
+      return;
+    }
+    doMove(selectedSquare, sqName, null);
+    return;
+  }
+
+  // Click own white piece → select it
+  if (piece && piece.color === 'w') {
+    selectedSquare = sqName;
+    validMoves = chess.moves({ square: sqName, verbose: true });
+    renderBoard();
+    return;
+  }
+
+  // Click elsewhere → deselect
+  selectedSquare = null;
+  validMoves = [];
+  renderBoard();
+}
+
+// ─── Execute a move ───────────────────────────────────────────────────────────
+function doMove(from, to, promotion) {
+  const moveObj = { from, to };
+  if (promotion) moveObj.promotion = promotion;
+
+  const result = chess.move(moveObj);
+  if (!result) return false;
+
+  lastMove = { from, to };
+  selectedSquare = null;
+  validMoves = [];
+  renderBoard();
+  updateStatus();
+
+  if (!isGameOver()) {
+    triggerEngine();
+  }
+  return true;
+}
+
+// ─── Promotion modal ──────────────────────────────────────────────────────────
+function showPromoModal() {
+  document.getElementById('promo-modal').classList.add('open');
+}
+
+function hidePromoModal() {
+  document.getElementById('promo-modal').classList.remove('open');
+}
+
+document.querySelectorAll('.promo-piece').forEach(el => {
+  el.addEventListener('click', () => {
+    const piece = el.dataset.piece;
+    hidePromoModal();
+    if (pendingPromoMove) {
+      doMove(pendingPromoMove.from, pendingPromoMove.to, piece);
+      pendingPromoMove = null;
+    }
+  });
+});
+
+// ─── Game over check ──────────────────────────────────────────────────────────
+function isGameOver() {
+  return chess.in_checkmate() || chess.in_stalemate() || chess.in_draw();
+}
+
+// ─── Stockfish integration ────────────────────────────────────────────────────
+async function initStockfish() {
+  const sfUrl = 'https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js';
+  try {
+    const resp = await fetch(sfUrl);
+    const text = await resp.text();
+    const blob = new Blob([text], { type: 'application/javascript' });
+    const blobUrl = URL.createObjectURL(blob);
+    stockfish = new Worker(blobUrl);
+
+    stockfish.onmessage = (e) => handleEngineMessage(e.data);
+    stockfish.onerror = (e) => {
+      console.error('Stockfish error:', e);
+      document.getElementById('engine-status').textContent = 'Engine error';
+    };
+
+    // Init UCI
+    stockfish.postMessage('uci');
+  } catch (err) {
+    console.error('Failed to load Stockfish:', err);
+    document.getElementById('engine-status').textContent = 'Engine failed to load';
+  }
+}
+
+function handleEngineMessage(msg) {
+  if (msg === 'uciok') {
+    stockfish.postMessage('setoption name Skill Level value 20');
+    stockfish.postMessage('setoption name Hash value 128');
+    stockfish.postMessage('isready');
+  }
+
+  if (msg === 'readyok') {
+    engineReady = true;
+    const statusEl = document.getElementById('engine-status');
+    statusEl.textContent = 'Stockfish ready (Skill 20, Max Depth)';
+    statusEl.classList.add('ready');
+  }
+
+  if (msg.startsWith('bestmove')) {
+    const parts = msg.split(' ');
+    const uciMove = parts[1];
+    if (!uciMove || uciMove === '(none)') {
+      engineThinking = false;
+      updateStatus();
+      return;
+    }
+
+    const from = uciMove.slice(0, 2);
+    const to   = uciMove.slice(2, 4);
+    const promo = uciMove.length === 5 ? uciMove[4] : null;
+
+    engineThinking = false;
+
+    const moveObj = { from, to };
+    if (promo) moveObj.promotion = promo;
+
+    const result = chess.move(moveObj);
+    if (result) {
+      lastMove = { from, to };
+      selectedSquare = null;
+      validMoves = [];
+    }
+
+    renderBoard();
+    updateStatus();
+  }
+}
+
+function triggerEngine() {
+  if (!engineReady) return;
+  engineThinking = true;
+  updateStatus();
+
+  setTimeout(() => {
+    const fen = chess.fen();
+    stockfish.postMessage('position fen ' + fen);
+    stockfish.postMessage('go movetime 2000 depth 20');
+  }, 400);
+}
+
+// ─── New Game ────────────────────────────────────────────────────────────────
+function newGame() {
+  chess = new Chess();
+  selectedSquare = null;
+  validMoves = [];
+  lastMove = null;
+  engineThinking = false;
+  pendingPromoMove = null;
+
+  if (stockfish) {
+    stockfish.postMessage('ucinewgame');
+    stockfish.postMessage('setoption name Skill Level value 20');
+    stockfish.postMessage('setoption name Hash value 128');
+  }
+
+  renderBoard();
+  updateStatus();
+}
+
+// ─── Undo (2 plies) ──────────────────────────────────────────────────────────
+function undoMove() {
+  if (engineThinking) return;
+  // Undo 2 half-moves (engine + player)
+  chess.undo();
+  chess.undo();
+
+  // Update lastMove to the new last move in history
+  const history = chess.history({ verbose: true });
+  lastMove = history.length > 0 ? { from: history[history.length-1].from, to: history[history.length-1].to } : null;
+
+  selectedSquare = null;
+  validMoves = [];
+  renderBoard();
+  updateStatus();
+}
+
+// ─── Buttons ──────────────────────────────────────────────────────────────────
+document.getElementById('btn-new').addEventListener('click', newGame);
+document.getElementById('btn-undo').addEventListener('click', undoMove);
+
+// ─── Init ─────────────────────────────────────────────────────────────────────
+buildBoard();
+renderBoard();
+updateStatus();
+initStockfish();
+</script>
+</body>
+</html>

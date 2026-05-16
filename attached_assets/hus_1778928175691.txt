@@ -1,0 +1,37 @@
+Build a single-file HTML chess game against the Stockfish engine at maximum strength.
+
+Requirements:
+
+Single .html file, no frameworks, no backend
+Load chess.js 0.10.3 from cdnjs for move validation
+Load Stockfish.js 10.0.2 from cdnjs, fetch it and create a Blob URL Web Worker so it runs cross-origin
+Player plays as White, Stockfish plays as Black
+Engine settings: Skill Level 20, Hash 128, go movetime 2000 depth 20 — maximum strength
+Chess board:
+
+8x8 grid of 56px squares, alternating light 
+#F0D9B5 and dark 
+#B58863
+Unicode pieces: ♔♕♖♗♘♙ (white) and ♚♛♜♝♞♟ (black)
+White pieces have black text-shadow so they're visible on light squares
+Rank labels (8–1) on the left, file labels (a–h) below
+Interactions:
+
+Click a white piece to select it — highlight valid moves with a dot (empty squares) or colored ring (captures)
+Click a valid destination to move
+Pawn promotion: show a modal with Queen/Rook/Bishop/Knight choices
+Highlight last move (from/to squares) in green
+Highlight king square in red when in check
+UI elements:
+
+Status bar: "Your turn", "Stockfish is thinking…", "Checkmate", "Stalemate", "Draw"
+Engine status bar showing when Stockfish is ready
+"New Game" button (resets board, sends ucinewgame to engine)
+"Undo" button (undoes last 2 plies — player + engine move)
+Engine flow:
+
+After player moves, wait 400ms then send position fen <FEN> and go movetime 2000 depth 20
+Parse bestmove <uci> reply (e.g. e2e4, e7e8q)
+Apply engine move with chess.js, re-render board
+Dark theme: background #1a1a2e, light text, gold accent 
+#e2c97e for title and borders.
