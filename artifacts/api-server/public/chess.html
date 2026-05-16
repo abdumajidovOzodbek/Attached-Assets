@@ -52,7 +52,7 @@
 
   .rank-label {
     width: 16px;
-    height: 56px;
+    height: 72px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -69,31 +69,30 @@
 
   #board {
     display: grid;
-    grid-template-columns: repeat(8, 56px);
-    grid-template-rows: repeat(8, 56px);
+    grid-template-columns: repeat(8, 72px);
+    grid-template-rows: repeat(8, 72px);
     border: 2px solid #e2c97e;
+    position: relative;
   }
 
   .square {
-    width: 56px;
-    height: 56px;
+    width: 72px;
+    height: 72px;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 38px;
     cursor: pointer;
     position: relative;
     user-select: none;
-    transition: filter 0.1s;
   }
 
   .light { background: #F0D9B5; }
   .dark  { background: #B58863; }
 
   .square.selected {
-    filter: brightness(1.25);
     outline: 3px solid #e2c97e;
     outline-offset: -3px;
+    background: rgba(226, 201, 126, 0.55) !important;
   }
 
   .square.last-move {
@@ -104,15 +103,22 @@
     background: rgba(220, 50, 50, 0.75) !important;
   }
 
+  .square.drag-over {
+    background: rgba(226, 201, 126, 0.45) !important;
+    outline: 3px solid #e2c97e;
+    outline-offset: -3px;
+  }
+
   /* dot overlay for valid empty-square moves */
   .square.valid-move::after {
     content: '';
     position: absolute;
-    width: 18px;
-    height: 18px;
+    width: 24px;
+    height: 24px;
     border-radius: 50%;
-    background: rgba(30, 30, 30, 0.35);
+    background: rgba(30, 30, 30, 0.28);
     pointer-events: none;
+    z-index: 1;
   }
 
   /* ring overlay for captures */
@@ -120,24 +126,28 @@
     content: '';
     position: absolute;
     inset: 0;
-    border-radius: 0;
-    border: 5px solid rgba(30, 30, 30, 0.4);
+    border: 7px solid rgba(30, 30, 30, 0.32);
+    border-radius: 50%;
     pointer-events: none;
+    z-index: 1;
   }
 
-  .piece-white {
-    text-shadow:
-      0 0 2px #000,
-      1px 1px 2px #000,
-      -1px -1px 2px #000,
-      1px -1px 2px #000,
-      -1px 1px 2px #000;
-    color: #fff;
+  .piece {
+    width: 66px;
+    height: 66px;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
+    cursor: grab;
+    position: relative;
+    z-index: 2;
+    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.4));
+    flex-shrink: 0;
   }
 
-  .piece-black {
-    color: #1a1a1a;
-  }
+  .piece:active { cursor: grabbing; }
+
+  .piece.dragging { opacity: 0.2; }
 
   #file-labels {
     display: flex;
@@ -146,7 +156,7 @@
   }
 
   .file-label {
-    width: 56px;
+    width: 72px;
     text-align: center;
     font-size: 12px;
     color: #aaa;
@@ -180,10 +190,7 @@
     transition: background 0.15s, color 0.15s;
   }
 
-  button:hover {
-    background: #e2c97e;
-    color: #1a1a2e;
-  }
+  button:hover { background: #e2c97e; color: #1a1a2e; }
 
   button:disabled {
     opacity: 0.4;
@@ -191,7 +198,6 @@
     pointer-events: none;
   }
 
-  /* Promotion Modal */
   #promo-modal {
     display: none;
     position: fixed;
@@ -202,9 +208,7 @@
     justify-content: center;
   }
 
-  #promo-modal.open {
-    display: flex;
-  }
+  #promo-modal.open { display: flex; }
 
   #promo-box {
     background: #16213e;
@@ -221,29 +225,23 @@
     letter-spacing: 1px;
   }
 
-  .promo-pieces {
-    display: flex;
-    gap: 12px;
-    justify-content: center;
-  }
+  .promo-pieces { display: flex; gap: 12px; justify-content: center; }
 
   .promo-piece {
-    font-size: 48px;
+    width: 72px;
+    height: 72px;
+    background-size: contain;
+    background-repeat: no-repeat;
+    background-position: center;
     cursor: pointer;
-    padding: 8px;
-    border-radius: 6px;
     border: 2px solid transparent;
+    border-radius: 6px;
     transition: border-color 0.15s, background 0.15s;
-    text-shadow:
-      0 0 2px #000,
-      1px 1px 2px #000,
-      -1px -1px 2px #000;
-    color: #fff;
   }
 
   .promo-piece:hover {
     border-color: #e2c97e;
-    background: rgba(226, 201, 126, 0.15);
+    background-color: rgba(226, 201, 126, 0.15);
   }
 </style>
 </head>
@@ -267,25 +265,31 @@
   <button id="btn-undo">Undo</button>
 </div>
 
-<!-- Promotion modal -->
 <div id="promo-modal">
   <div id="promo-box">
     <h2>Promote Pawn</h2>
     <div class="promo-pieces">
-      <span class="promo-piece" data-piece="q">♕</span>
-      <span class="promo-piece" data-piece="r">♖</span>
-      <span class="promo-piece" data-piece="b">♗</span>
-      <span class="promo-piece" data-piece="n">♘</span>
+      <div class="promo-piece" data-piece="q"></div>
+      <div class="promo-piece" data-piece="r"></div>
+      <div class="promo-piece" data-piece="b"></div>
+      <div class="promo-piece" data-piece="n"></div>
     </div>
   </div>
 </div>
 
 <script>
-// ─── Piece maps ──────────────────────────────────────────────────────────────
-const WHITE_PIECES = { k:'♔', q:'♕', r:'♖', b:'♗', n:'♘', p:'♙' };
-const BLACK_PIECES = { k:'♚', q:'♛', r:'♜', b:'♝', n:'♞', p:'♟' };
+// ─── Piece image URLs (lichess cburnett theme) ─────────────────────────────
+const BASE = 'https://lichess1.org/assets/piece/cburnett/';
+const IMGS = {
+  wk: BASE+'wK.svg', wq: BASE+'wQ.svg', wr: BASE+'wR.svg',
+  wb: BASE+'wB.svg', wn: BASE+'wN.svg', wp: BASE+'wP.svg',
+  bk: BASE+'bK.svg', bq: BASE+'bQ.svg', br: BASE+'bR.svg',
+  bb: BASE+'bB.svg', bn: BASE+'bN.svg', bp: BASE+'bP.svg',
+};
 
-// ─── State ───────────────────────────────────────────────────────────────────
+function imgUrl(color, type) { return IMGS[color + type]; }
+
+// ─── State ────────────────────────────────────────────────────────────────
 let chess = new Chess();
 let selectedSquare = null;
 let validMoves = [];
@@ -293,9 +297,10 @@ let lastMove = null;
 let engineReady = false;
 let engineThinking = false;
 let stockfish = null;
-let pendingPromoMove = null;   // { from, to } waiting for user's piece choice
+let pendingPromoMove = null;
+let dragSourceSquare = null;
 
-// ─── Build board DOM ─────────────────────────────────────────────────────────
+// ─── Board DOM ────────────────────────────────────────────────────────────
 function buildBoard() {
   const board = document.getElementById('board');
   board.innerHTML = '';
@@ -310,158 +315,181 @@ function buildBoard() {
     lbl.textContent = rank;
     rankLabels.appendChild(lbl);
   }
-
-  for (let colIdx = 0; colIdx < 8; colIdx++) {
+  for (let col = 0; col < 8; col++) {
     const lbl = document.createElement('div');
     lbl.className = 'file-label';
-    lbl.textContent = 'abcdefgh'[colIdx];
+    lbl.textContent = 'abcdefgh'[col];
     fileLabels.appendChild(lbl);
   }
-
-  // Build 64 squares: row 0 = rank 8 (top), row 7 = rank 1 (bottom)
   for (let row = 0; row < 8; row++) {
     for (let col = 0; col < 8; col++) {
-      const sq = document.createElement('div');
       const file = 'abcdefgh'[col];
       const rankNum = 8 - row;
       const sqName = file + rankNum;
+
+      const sq = document.createElement('div');
       sq.className = 'square ' + ((row + col) % 2 === 0 ? 'light' : 'dark');
       sq.dataset.sq = sqName;
       sq.addEventListener('click', () => onSquareClick(sqName));
+      sq.addEventListener('dragover', squareDragOver);
+      sq.addEventListener('dragleave', squareDragLeave);
+      sq.addEventListener('drop', squareDrop);
       board.appendChild(sq);
     }
   }
 }
 
-// ─── Render current position ─────────────────────────────────────────────────
+// ─── Render ───────────────────────────────────────────────────────────────
 function renderBoard() {
-  const squares = document.querySelectorAll('.square');
-  squares.forEach(sq => {
+  document.querySelectorAll('.square').forEach(sq => {
     const name = sq.dataset.sq;
     const piece = chess.get(name);
+    const isLight = sq.classList.contains('light');
 
-    // Reset classes (keep light/dark)
-    sq.className = 'square ' + sq.className.split(' ').filter(c => c === 'light' || c === 'dark').join(' ');
+    sq.className = 'square ' + (isLight ? 'light' : 'dark');
 
-    // Last move highlight
-    if (lastMove && (name === lastMove.from || name === lastMove.to)) {
+    if (lastMove && (name === lastMove.from || name === lastMove.to))
       sq.classList.add('last-move');
-    }
 
-    // Check highlight on king
     if (chess.in_check()) {
-      const turn = chess.turn(); // 'w' or 'b'
-      if (piece && piece.type === 'k' && piece.color === turn) {
+      const turn = chess.turn();
+      if (piece && piece.type === 'k' && piece.color === turn)
         sq.classList.add('in-check');
-      }
     }
 
-    // Selected highlight
-    if (name === selectedSquare) {
-      sq.classList.add('selected');
-    }
+    if (name === selectedSquare) sq.classList.add('selected');
 
-    // Valid move overlays
     const vm = validMoves.find(m => m.to === name);
-    if (vm) {
-      const targetPiece = chess.get(name);
-      sq.classList.add(targetPiece ? 'valid-capture' : 'valid-move');
-    }
+    if (vm) sq.classList.add(chess.get(name) ? 'valid-capture' : 'valid-move');
 
-    // Piece glyph
+    const existing = sq.querySelector('.piece');
+    if (existing) sq.removeChild(existing);
+
     if (piece) {
-      const glyph = piece.color === 'w' ? WHITE_PIECES[piece.type] : BLACK_PIECES[piece.type];
-      sq.textContent = glyph;
-      sq.classList.add(piece.color === 'w' ? 'piece-white' : 'piece-black');
-    } else {
-      sq.textContent = '';
+      const el = document.createElement('div');
+      el.className = 'piece';
+      el.style.backgroundImage = `url('${imgUrl(piece.color, piece.type)}')`;
+      el.draggable = true;
+      el.dataset.sq = name;
+      el.addEventListener('click', e => { e.stopPropagation(); onSquareClick(name); });
+      el.addEventListener('dragstart', pieceDragStart);
+      el.addEventListener('dragend', pieceDragEnd);
+      sq.appendChild(el);
     }
   });
 }
 
-// ─── Status bar ──────────────────────────────────────────────────────────────
-function updateStatus() {
-  const bar = document.getElementById('status-bar');
-  if (chess.in_checkmate()) {
-    bar.textContent = chess.turn() === 'w' ? 'Checkmate — Stockfish wins!' : 'Checkmate — You win!';
-  } else if (chess.in_stalemate()) {
-    bar.textContent = 'Stalemate — Draw';
-  } else if (chess.in_draw()) {
-    bar.textContent = 'Draw';
-  } else if (engineThinking) {
-    bar.textContent = 'Stockfish is thinking…';
-  } else if (chess.turn() === 'w') {
-    bar.textContent = chess.in_check() ? 'Check — Your turn' : 'Your turn';
-  } else {
-    bar.textContent = chess.in_check() ? 'Check — Stockfish is thinking…' : 'Stockfish is thinking…';
-  }
-}
-
-// ─── Square click handler ─────────────────────────────────────────────────────
+// ─── Click ────────────────────────────────────────────────────────────────
 function onSquareClick(sqName) {
-  // Ignore clicks if game over or engine's turn
-  if (isGameOver() || engineThinking) return;
-  if (chess.turn() !== 'w') return;
+  if (isGameOver() || engineThinking || chess.turn() !== 'w') return;
 
-  const piece = chess.get(sqName);
-
-  // If clicking a valid destination
   const vm = validMoves.find(m => m.to === sqName);
   if (vm) {
-    // Check for promotion
-    if (vm.flags && (vm.flags.includes('p'))) {
-      // Need promotion choice
+    if (vm.flags && vm.flags.includes('p')) {
       pendingPromoMove = { from: selectedSquare, to: sqName };
-      showPromoModal();
-      return;
+      showPromoModal(); return;
     }
-    doMove(selectedSquare, sqName, null);
-    return;
+    doMove(selectedSquare, sqName, null); return;
   }
 
-  // Click own white piece → select it
+  const piece = chess.get(sqName);
   if (piece && piece.color === 'w') {
     selectedSquare = sqName;
     validMoves = chess.moves({ square: sqName, verbose: true });
-    renderBoard();
-    return;
+    renderBoard(); return;
   }
 
-  // Click elsewhere → deselect
-  selectedSquare = null;
-  validMoves = [];
-  renderBoard();
+  selectedSquare = null; validMoves = []; renderBoard();
 }
 
-// ─── Execute a move ───────────────────────────────────────────────────────────
+// ─── Drag ─────────────────────────────────────────────────────────────────
+function pieceDragStart(e) {
+  if (isGameOver() || engineThinking) { e.preventDefault(); return; }
+  const sqName = e.currentTarget.dataset.sq;
+  const piece = chess.get(sqName);
+  if (!piece || piece.color !== 'w') { e.preventDefault(); return; }
+
+  dragSourceSquare = sqName;
+  selectedSquare = sqName;
+  validMoves = chess.moves({ square: sqName, verbose: true });
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', sqName);
+
+  // Custom drag ghost
+  const ghost = document.createElement('div');
+  ghost.style.cssText = `position:fixed;top:-200px;left:-200px;width:72px;height:72px;
+    background-image:url('${imgUrl(piece.color, piece.type)}');
+    background-size:contain;background-repeat:no-repeat;
+    filter:drop-shadow(0 4px 10px rgba(0,0,0,0.6));pointer-events:none;`;
+  document.body.appendChild(ghost);
+  e.dataTransfer.setDragImage(ghost, 36, 36);
+  setTimeout(() => { document.body.removeChild(ghost); }, 0);
+
+  setTimeout(() => {
+    e.currentTarget.classList.add('dragging');
+    renderBoard();
+  }, 0);
+}
+
+function pieceDragEnd() {
+  dragSourceSquare = null;
+  document.querySelectorAll('.piece.dragging').forEach(p => p.classList.remove('dragging'));
+}
+
+function squareDragOver(e) {
+  e.preventDefault();
+  const sqName = this.dataset.sq;
+  const isValid = validMoves.some(m => m.to === sqName) || sqName === dragSourceSquare;
+  e.dataTransfer.dropEffect = isValid ? 'move' : 'none';
+  if (isValid) this.classList.add('drag-over');
+}
+
+function squareDragLeave() {
+  this.classList.remove('drag-over');
+}
+
+function squareDrop(e) {
+  e.preventDefault();
+  this.classList.remove('drag-over');
+  const to = this.dataset.sq;
+  const from = dragSourceSquare;
+  if (!from || from === to) { selectedSquare = null; validMoves = []; renderBoard(); return; }
+
+  const vm = validMoves.find(m => m.to === to);
+  if (!vm) { selectedSquare = null; validMoves = []; renderBoard(); return; }
+
+  if (vm.flags && vm.flags.includes('p')) {
+    pendingPromoMove = { from, to };
+    selectedSquare = null; validMoves = [];
+    renderBoard(); showPromoModal(); return;
+  }
+
+  doMove(from, to, null);
+}
+
+// ─── Move ─────────────────────────────────────────────────────────────────
 function doMove(from, to, promotion) {
   const moveObj = { from, to };
   if (promotion) moveObj.promotion = promotion;
-
   const result = chess.move(moveObj);
   if (!result) return false;
-
   lastMove = { from, to };
-  selectedSquare = null;
-  validMoves = [];
-  renderBoard();
-  updateStatus();
-
-  if (!isGameOver()) {
-    triggerEngine();
-  }
+  selectedSquare = null; validMoves = [];
+  renderBoard(); updateStatus();
+  if (!isGameOver()) triggerEngine();
   return true;
 }
 
-// ─── Promotion modal ──────────────────────────────────────────────────────────
+// ─── Promotion ────────────────────────────────────────────────────────────
 function showPromoModal() {
+  document.querySelectorAll('.promo-piece').forEach(el => {
+    el.style.backgroundImage = `url('${imgUrl('w', el.dataset.piece)}')`;
+  });
   document.getElementById('promo-modal').classList.add('open');
 }
-
 function hidePromoModal() {
   document.getElementById('promo-modal').classList.remove('open');
 }
-
 document.querySelectorAll('.promo-piece').forEach(el => {
   el.addEventListener('click', () => {
     const piece = el.dataset.piece;
@@ -473,31 +501,37 @@ document.querySelectorAll('.promo-piece').forEach(el => {
   });
 });
 
-// ─── Game over check ──────────────────────────────────────────────────────────
+// ─── Status ───────────────────────────────────────────────────────────────
 function isGameOver() {
   return chess.in_checkmate() || chess.in_stalemate() || chess.in_draw();
 }
 
-// ─── Stockfish integration ────────────────────────────────────────────────────
+function updateStatus() {
+  const bar = document.getElementById('status-bar');
+  if (chess.in_checkmate())
+    bar.textContent = chess.turn() === 'w' ? 'Checkmate — Stockfish wins!' : 'Checkmate — You win!';
+  else if (chess.in_stalemate()) bar.textContent = 'Stalemate — Draw';
+  else if (chess.in_draw()) bar.textContent = 'Draw';
+  else if (engineThinking) bar.textContent = 'Stockfish is thinking…';
+  else if (chess.turn() === 'w')
+    bar.textContent = chess.in_check() ? 'Check — Your turn' : 'Your turn';
+  else
+    bar.textContent = chess.in_check() ? 'Check — Stockfish is thinking…' : 'Stockfish is thinking…';
+}
+
+// ─── Stockfish ────────────────────────────────────────────────────────────
 async function initStockfish() {
-  const sfUrl = 'https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js';
   try {
-    const resp = await fetch(sfUrl);
+    const resp = await fetch('https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js');
     const text = await resp.text();
     const blob = new Blob([text], { type: 'application/javascript' });
-    const blobUrl = URL.createObjectURL(blob);
-    stockfish = new Worker(blobUrl);
-
-    stockfish.onmessage = (e) => handleEngineMessage(e.data);
-    stockfish.onerror = (e) => {
-      console.error('Stockfish error:', e);
+    stockfish = new Worker(URL.createObjectURL(blob));
+    stockfish.onmessage = e => handleEngineMessage(e.data);
+    stockfish.onerror = () => {
       document.getElementById('engine-status').textContent = 'Engine error';
     };
-
-    // Init UCI
     stockfish.postMessage('uci');
-  } catch (err) {
-    console.error('Failed to load Stockfish:', err);
+  } catch {
     document.getElementById('engine-status').textContent = 'Engine failed to load';
   }
 }
@@ -508,97 +542,63 @@ function handleEngineMessage(msg) {
     stockfish.postMessage('setoption name Hash value 128');
     stockfish.postMessage('isready');
   }
-
   if (msg === 'readyok') {
     engineReady = true;
-    const statusEl = document.getElementById('engine-status');
-    statusEl.textContent = 'Stockfish ready (Skill 20, Max Depth)';
-    statusEl.classList.add('ready');
+    const el = document.getElementById('engine-status');
+    el.textContent = 'Stockfish ready (Skill 20, Max Depth)';
+    el.classList.add('ready');
   }
-
   if (msg.startsWith('bestmove')) {
     const parts = msg.split(' ');
     const uciMove = parts[1];
-    if (!uciMove || uciMove === '(none)') {
-      engineThinking = false;
-      updateStatus();
-      return;
-    }
-
+    if (!uciMove || uciMove === '(none)') { engineThinking = false; updateStatus(); return; }
     const from = uciMove.slice(0, 2);
     const to   = uciMove.slice(2, 4);
     const promo = uciMove.length === 5 ? uciMove[4] : null;
-
     engineThinking = false;
-
     const moveObj = { from, to };
     if (promo) moveObj.promotion = promo;
-
-    const result = chess.move(moveObj);
-    if (result) {
-      lastMove = { from, to };
-      selectedSquare = null;
-      validMoves = [];
-    }
-
-    renderBoard();
-    updateStatus();
+    if (chess.move(moveObj)) { lastMove = { from, to }; selectedSquare = null; validMoves = []; }
+    renderBoard(); updateStatus();
   }
 }
 
 function triggerEngine() {
   if (!engineReady) return;
-  engineThinking = true;
-  updateStatus();
-
+  engineThinking = true; updateStatus();
   setTimeout(() => {
-    const fen = chess.fen();
-    stockfish.postMessage('position fen ' + fen);
+    stockfish.postMessage('position fen ' + chess.fen());
     stockfish.postMessage('go movetime 2000 depth 20');
   }, 400);
 }
 
-// ─── New Game ────────────────────────────────────────────────────────────────
+// ─── Controls ─────────────────────────────────────────────────────────────
 function newGame() {
   chess = new Chess();
-  selectedSquare = null;
-  validMoves = [];
-  lastMove = null;
-  engineThinking = false;
-  pendingPromoMove = null;
-
+  selectedSquare = null; validMoves = []; lastMove = null;
+  engineThinking = false; pendingPromoMove = null; dragSourceSquare = null;
   if (stockfish) {
     stockfish.postMessage('ucinewgame');
     stockfish.postMessage('setoption name Skill Level value 20');
     stockfish.postMessage('setoption name Hash value 128');
   }
-
-  renderBoard();
-  updateStatus();
+  renderBoard(); updateStatus();
 }
 
-// ─── Undo (2 plies) ──────────────────────────────────────────────────────────
 function undoMove() {
   if (engineThinking) return;
-  // Undo 2 half-moves (engine + player)
-  chess.undo();
-  chess.undo();
-
-  // Update lastMove to the new last move in history
+  chess.undo(); chess.undo();
   const history = chess.history({ verbose: true });
-  lastMove = history.length > 0 ? { from: history[history.length-1].from, to: history[history.length-1].to } : null;
-
-  selectedSquare = null;
-  validMoves = [];
-  renderBoard();
-  updateStatus();
+  lastMove = history.length > 0
+    ? { from: history[history.length-1].from, to: history[history.length-1].to }
+    : null;
+  selectedSquare = null; validMoves = [];
+  renderBoard(); updateStatus();
 }
 
-// ─── Buttons ──────────────────────────────────────────────────────────────────
 document.getElementById('btn-new').addEventListener('click', newGame);
 document.getElementById('btn-undo').addEventListener('click', undoMove);
 
-// ─── Init ─────────────────────────────────────────────────────────────────────
 buildBoard();
 renderBoard();
 updateStatus();
