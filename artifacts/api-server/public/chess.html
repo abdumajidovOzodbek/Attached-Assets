@@ -473,6 +473,7 @@ function doMove(from, to, promotion) {
   if (promotion) moveObj.promotion = promotion;
   const result = chess.move(moveObj);
   if (!result) return false;
+  playMoveSound(!!result.captured);
   lastMove = { from, to };
   selectedSquare = null; validMoves = [];
   renderBoard(); updateStatus();
@@ -519,10 +520,51 @@ function updateStatus() {
     bar.textContent = chess.in_check() ? 'Check — Stockfish is thinking…' : 'Stockfish is thinking…';
 }
 
+// ─── Sound ────────────────────────────────────────────────────────────────
+let audioCtx = null;
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+function playMoveSound(isCapture) {
+  try {
+    const ctx = getAudioCtx();
+    const sampleRate = ctx.sampleRate;
+    const duration = isCapture ? 0.12 : 0.09;
+    const frameCount = Math.floor(sampleRate * duration);
+    const buffer = ctx.createBuffer(1, frameCount, sampleRate);
+    const data = buffer.getChannelData(0);
+
+    for (let i = 0; i < frameCount; i++) {
+      const t = i / sampleRate;
+      const decay = Math.exp(-t * (isCapture ? 38 : 45));
+      const noise = (Math.random() * 2 - 1);
+      const tone = Math.sin(2 * Math.PI * (isCapture ? 520 : 680) * t);
+      data[i] = decay * (noise * 0.55 + tone * 0.45);
+    }
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = isCapture ? 600 : 750;
+    filter.Q.value = 1.2;
+
+    const gain = ctx.createGain();
+    gain.gain.value = 0.7;
+
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    src.start();
+  } catch (_) {}
+}
+
 // ─── Stockfish ────────────────────────────────────────────────────────────
 async function initStockfish() {
   try {
-    const resp = await fetch('https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js');
+    const resp = await fetch('https://cdn.jsdelivr.net/npm/stockfish@16/src/stockfish.js');
     const text = await resp.text();
     const blob = new Blob([text], { type: 'application/javascript' });
     stockfish = new Worker(URL.createObjectURL(blob));
@@ -545,7 +587,7 @@ function handleEngineMessage(msg) {
   if (msg === 'readyok') {
     engineReady = true;
     const el = document.getElementById('engine-status');
-    el.textContent = 'Stockfish ready (Skill 20, Max Depth)';
+    el.textContent = 'Stockfish 16 ready (Skill 20, Max Depth)';
     el.classList.add('ready');
   }
   if (msg.startsWith('bestmove')) {
@@ -558,7 +600,11 @@ function handleEngineMessage(msg) {
     engineThinking = false;
     const moveObj = { from, to };
     if (promo) moveObj.promotion = promo;
-    if (chess.move(moveObj)) { lastMove = { from, to }; selectedSquare = null; validMoves = []; }
+    const engineResult = chess.move(moveObj);
+    if (engineResult) {
+      playMoveSound(!!engineResult.captured);
+      lastMove = { from, to }; selectedSquare = null; validMoves = [];
+    }
     renderBoard(); updateStatus();
   }
 }
