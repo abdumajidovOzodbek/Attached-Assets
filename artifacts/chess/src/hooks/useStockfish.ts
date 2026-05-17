@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 
-const SF15_JS   = 'https://cdn.jsdelivr.net/npm/stockfish@15/src/stockfish.js';
-const SF15_WASM = 'https://cdn.jsdelivr.net/npm/stockfish@15/src/stockfish.wasm';
+// Stockfish 15 files are copied to public/ at build time (see vite.config.ts).
+// Use absolute URL so the blob worker can importScripts() them.
+const SF_BASE   = location.origin + import.meta.env.BASE_URL;
+const SF15_JS   = `${SF_BASE}stockfish.js`;
+const SF15_WASM = `${SF_BASE}stockfish.wasm`;
 const SF10_JS   = 'https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js';
 
 export interface EngineMove {

@@ -75,6 +75,7 @@
     "zod": "catalog:"
   },
   "dependencies": {
-    "chess.js": "^1.4.0"
+    "chess.js": "^1.4.0",
+    "stockfish": "^15.0.0"
   }
 }
