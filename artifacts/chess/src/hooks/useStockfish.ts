@@ -42,7 +42,7 @@ export function useStockfish(): UseStockfishReturn {
   const engineMoveRef = useRef<((move: EngineMove) => void) | null>(null);
 
   const [engineReady, setEngineReady] = useState(false);
-  const [engineLabel, setEngineLabel] = useState('Loading engine…');
+  const [engineLabel, setEngineLabel] = useState('Loading Stockfish 15…');
   const [thinking, setThinking]       = useState(false);
   const [evalPawns, setEvalPawns]     = useState<number | null>(null);
   const [mateIn, setMateIn]           = useState<number | null>(null);

@@ -221,6 +221,9 @@ importers:
       chess.js:
         specifier: ^1.4.0
         version: 1.4.0
+      coi-serviceworker:
+        specifier: ^0.1.7
+        version: 0.1.7
       stockfish:
         specifier: ^15.0.0
         version: 15.0.0
@@ -1829,6 +1832,9 @@ packages:
     peerDependencies:
       react: ^18 || ^19 || ^19.0.0-rc
       react-dom: ^18 || ^19 || ^19.0.0-rc
+
+  coi-serviceworker@0.1.7:
+    resolution: {integrity: sha512-bjSUqEngCPOkErY2vbyWsaIGCNRODYzlNycaREVw5s12/C8SM+RnRUUeX6pZbTtov6C52ZLY/+tvHK+BDxuUuA==}
 
   colorette@2.0.20:
     resolution: {integrity: sha512-IfEDxwoWIjkeXL1eXcDiow4UbKjhLdq6/EuSVR9GMN7KVH3r9gQ83e73hsz1Nd1T3ijd5xv1wcWRYO+D6kCI2w==}
@@ -4531,6 +4537,8 @@ snapshots:
     transitivePeerDependencies:
       - '@types/react'
       - '@types/react-dom'
+
+  coi-serviceworker@0.1.7: {}
 
   colorette@2.0.20: {}
 

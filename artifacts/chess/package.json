@@ -76,6 +76,7 @@
   },
   "dependencies": {
     "chess.js": "^1.4.0",
+    "coi-serviceworker": "^0.1.7",
     "stockfish": "^15.0.0"
   }
 }
