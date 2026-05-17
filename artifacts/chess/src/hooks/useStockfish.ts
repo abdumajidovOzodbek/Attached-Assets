@@ -102,13 +102,23 @@ export function useStockfish(): UseStockfishReturn {
 
   const spawnWorker = useCallback(async () => {
     const src = `
-      self.Module = { locateFile: function(p){ return p.endsWith('.wasm') ? '${SF15_WASM}' : p; } };
-      importScripts('${SF15_JS}');
+      try {
+        self.Module = { locateFile: function(p){ return p.endsWith('.wasm') ? '${SF15_WASM}' : p; } };
+        importScripts('${SF15_JS}');
+      } catch(e) {
+        self.postMessage('__sf_load_error__');
+      }
     `;
     const blob = new Blob([src], { type: 'application/javascript' });
     const w = new Worker(URL.createObjectURL(blob));
-    w.onmessage = e => handleMessage(e.data);
-    w.onerror = () => spawnFallback();
+    w.onmessage = (e) => {
+      if (e.data === '__sf_load_error__') { spawnFallback(); return; }
+      handleMessage(e.data);
+    };
+    w.onerror = (e) => {
+      e.preventDefault();
+      spawnFallback();
+    };
     workerRef.current = w;
     w.postMessage('uci');
     // Update label after ready (readyok sets engineReady)
