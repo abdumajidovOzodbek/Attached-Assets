@@ -166,7 +166,8 @@ export function useChess(): UseChessReturn {
     const chess = chessRef.current;
     const moveObj: { from: Square; to: Square; promotion?: string } = { from, to };
     if (promotion) moveObj.promotion = promotion;
-    const result = chess.move(moveObj);
+    let result;
+    try { result = chess.move(moveObj); } catch { return false; }
     if (!result) return false;
 
     playMoveSound(!!result.captured);
@@ -187,7 +188,8 @@ export function useChess(): UseChessReturn {
       from: move.from, to: move.to,
     };
     if (move.promotion) moveObj.promotion = move.promotion;
-    const result = chess.move(moveObj);
+    let result;
+    try { result = chess.move(moveObj); } catch { return false; }
     if (!result) return false;
 
     playMoveSound(!!result.captured);
